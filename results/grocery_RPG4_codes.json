@@ -1,0 +1,13 @@
+{
+  "items": 8713,
+  "train_items": 8687,
+  "distinct": 3036,
+  "colliding_items": 6520,
+  "largest_bucket": 327,
+  "active_tokens": [
+    256,
+    256,
+    256,
+    256
+  ]
+}

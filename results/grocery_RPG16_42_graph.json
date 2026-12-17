@@ -1,0 +1,25 @@
+{
+  "queries": 512,
+  "edges": 50,
+  "beam": 10,
+  "steps": 3,
+  "seed": 42,
+  "exact": {
+    "overlap10": 1.0,
+    "visited": 8713.0,
+    "fraction": 1.0,
+    "median_ms": 1.7244000002847315
+  },
+  "random": {
+    "overlap10": 0.3720703125,
+    "visited": 582.65625,
+    "fraction": 0.06687205899231034,
+    "median_ms": 0.5411499998899671
+  },
+  "postings": {
+    "overlap10": 1.0,
+    "visited": 897.345703125,
+    "fraction": 0.10298929222139332,
+    "median_ms": 0.9995000002618326
+  }
+}

@@ -1,0 +1,12 @@
+data/
+cache/
+__pycache__/
+*.py[cod]
+*.npy
+*.pt
+*.zip
+*.pdf
+.env
+.venv/
+*.log
+*.err

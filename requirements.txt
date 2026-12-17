@@ -1,0 +1,10 @@
+# Tested with CPython 3.13.7 (Windows x64), torch 2.15.0+cpu.
+torch>=2.2
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+scikit-learn>=1.4
+faiss-cpu>=1.9
+PyYAML>=6.0
+tqdm>=4.66
+threadpoolctl>=3.2

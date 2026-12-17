@@ -1,0 +1,27 @@
+{
+  "train": {
+    "interactions": 568761,
+    "targets": 562729,
+    "ties": 243069,
+    "users": 6032,
+    "checked": 101
+  },
+  "dev": {
+    "interactions": 2562,
+    "targets": 2562,
+    "ties": 527,
+    "users": 214,
+    "checked": 101,
+    "duplicate_rows": 0,
+    "negatives_overlap": 0
+  },
+  "test": {
+    "interactions": 2874,
+    "targets": 2874,
+    "ties": 612,
+    "users": 226,
+    "checked": 101,
+    "duplicate_rows": 0,
+    "negatives_overlap": 0
+  }
+}
