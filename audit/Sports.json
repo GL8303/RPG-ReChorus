@@ -1,0 +1,12 @@
+{
+  "dataset": "Sports",
+  "split_hash": "d683d3307c3d7485672c4c7f15e7c078f4129d5765dff5078f09af058de8a8f4",
+  "users": 35598,
+  "items": 18357,
+  "events": 296337,
+  "windows": 37197,
+  "train_targets": 189543,
+  "validation": 35598,
+  "test": 35598,
+  "errors": 0
+}

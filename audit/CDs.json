@@ -1,0 +1,12 @@
+{
+  "dataset": "CDs",
+  "split_hash": "4b4f8b5fc2ae3fa07cf2998b762ee088e10be6172f331f4fc29c9945f381c54c",
+  "users": 75258,
+  "items": 64443,
+  "events": 1097592,
+  "windows": 286464,
+  "train_targets": 871818,
+  "validation": 75258,
+  "test": 75258,
+  "errors": 0
+}

@@ -1,57 +1,101 @@
-# RPG in ReChorus
+# RPG-ReChorus
 
-在 ReChorus 2.0 中复现 [Generating Long Semantic IDs in Parallel for Recommendation](https://doi.org/10.1145/3711896.3736979)（KDD 2025）。本项目考察下一物品排序、码长对碰撞的影响，以及图搜索能否找回精确排序的前十项。默认实验在 CPU 上完成。
+在 [ReChorus](https://github.com/THUwangcy/ReChorus) 中复现 Hou 等的 [Generating Long Semantic IDs in Parallel for Recommendation](https://doi.org/10.1145/3711896.3736979)（KDD 2025）。模型用 OPQ 构建语义 ID，并行预测各码位，再沿物品近邻图检索推荐列表。
 
-## 复现步骤
+## 主实验
 
-建议使用 64 位 Python 3.13，进入仓库根目录后运行。以 Windows PowerShell 为例：
+训练入口为 [fit.py](issue8/scripts/fit.py)。[common.py](strict/scripts/common.py) 集中保存四类目的设置，码长和学习率取自论文表 6，温度为 0.03。图搜索采用[作者公开配置](https://github.com/facebookresearch/RPG_KDD2025/tree/7dcf95ce9e08601810efdd1c850ed6dada5f97c2)，b 为搜索宽度，k 为每个节点的近邻数，q 为传播轮数。种子为 2024，按验证集全库 NDCG@10 选取训练轮次。
 
-~~~powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+| 类目 | 码长 | 学习率 | b | k | q | Recall@10 | NDCG@10 | 原文最强基线 NDCG@10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| Sports | 16 | 0.003 | 100 | 30 | 5 | 0.04638 | 0.02619 | TIGER 0.0225 |
+| Beauty | 32 | 0.010 | 20 | 200 | 3 | 0.07986 | 0.04530 | HSTU 0.0389 |
+| Toys | 16 | 0.003 | 200 | 20 | 3 | 0.08721 | 0.04838 | TIGER 0.0432 |
+| CDs | 64 | 0.001 | 20 | 500 | 5 | 0.07224 | 0.04102 | TIGER 0.0411 |
+
+[原文表 2](audit/paper_table2.csv) 的 11 种基线按类目分别取最高 NDCG@10。复现结果相对这四个基线的平均提升为 11.17%。[效率记录](audit/efficiency.csv) 包含四个模型在八档候选规模下的整轮耗时和峰值显存增量。
+
+## 训练与评测
+
+以下命令均从项目根目录运行。主实验使用 Linux、Python 3.10.20、CUDA 与 PyTorch 2.7.1。请在独立环境中安装依赖。训练需要 NVIDIA GPU，实测使用 RTX 3090。
+
+```bash
+python -m pip install torch==2.7.1 numpy pandas scipy PyYAML tqdm -r strict/deps.txt
+export PYTHONPATH="$PWD/strict/scripts:$PWD/issue8/scripts:$PWD/ReChorus/src"
+git clone https://github.com/facebookresearch/RPG_KDD2025 reference/official
+git -C reference/official checkout 7dcf95ce9e08601810efdd1c850ed6dada5f97c2
+mkdir -p raw
+python strict/scripts/fetch.py
+python strict/scripts/prepare.py
+python issue8/scripts/download.py
+python issue8/scripts/import_vectors.py
+python issue8/scripts/quantize.py
+for ds in Sports Beauty Toys CDs; do
+    python issue8/scripts/fit.py "$ds"
+done
+```
+
+原始评论与元数据取自 Stanford SNAP 的 Amazon Reviews 2014，文本向量取自[作者提供的文件](https://github.com/facebookresearch/RPG_KDD2025/issues/8)。若下载服务限制分段请求，可将作者的压缩包保存为 `issue8/source/RPG-text-emb-3-large.zip`，再运行向量导入和量化脚本。已有提交包中语义编码时，可跳过向量下载、导入与量化。
+
+[PaperRPG](strict/scripts/paper_rpg.py) 继承 [ReChorus RPG](ReChorus/src/models/sequential/RPG.py)。[fast_rpg.py](issue8/scripts/fast_rpg.py) 合并有效位置的训练计算，[inference.py](issue8/scripts/inference.py) 负责近邻图检索、去重访问计数和前十排名。每次训练在 `strict/runs/<类目>/<模型配置>/` 下保存逐轮记录、最佳权重、验证与测试排名。已有 result.json 时跳过训练，重新训练请使用独立副本。
+
+码长与消融实验均沿用所属类目的图搜索参数。以下命令训练全部变体，编码变体与投影头变体均按主实验码长构建。
+
+```bash
+for spec in Sports:16 Beauty:32 Toys:16 CDs:64; do
+    ds=${spec%:*}
+    m=${spec#*:}
+    for n in 4 8 16 32 64; do
+        python issue8/scripts/fit.py "$ds" "RPG-openai-$n-full"
+    done
+    for model in "random-$m-full" "rq-$m-full" "openai-$m-none" "openai-$m-shared"; do
+        python issue8/scripts/fit.py "$ds" "RPG-$model"
+    done
+done
+```
+
+## 推理效率
+
+使用 Sports 测试集和合成候选库。先完成主实验，再准备对照模型。VQ-Rec 依赖 RecBole 1.2.1 与 RUCAIBox/VQ-Rec。TIGER 使用 sentence-t5-base。每批 32 人，预热 5 批后计时，离线建图不计入耗时，显存增量相对模型和索引加载后测量。
+
+```bash
+python -m pip install recbole==1.2.1
+git clone https://github.com/RUCAIBox/VQ-Rec strict/refs/VQ-Rec
+git -C strict/refs/VQ-Rec checkout 298184509f206df44bb1809895cbe5a5e4a7d7be
+python strict/scripts/features.py Sports
+python -c "from scripts.prepare import t5_files; t5_files()"
+python strict/scripts/encode.py Sports --encoder t5 --lengths 4
+python issue8/scripts/rqvae.py Sports t5 4
+python strict/scripts/fit_baseline.py Sports SASRec --lr 0.001
+python strict/scripts/fit_baseline.py Sports VQ-Rec --lr 0.001
+python issue8/scripts/tiger.py Sports TIGER 0.001
+for model in SASRec VQ-Rec TIGER RPG; do
+    python issue8/scripts/efficiency.py "$model"
+done
+```
+
+## ReChorus 扩展实验
+
+另建 Python 环境，使用 Grocery 与 MovieLens-1M，比较 GRU4Rec、SASRec 与 RPG。三个种子分别为 2024、2025、2026。混合起点实验在相同搜索宽度和近邻数下比较起点选择策略。
+
+```bash
 python -m pip install -r requirements.txt
-python test_rpg.py
-python prepare.py
-python check_data.py
-python encode.py
-python encode.py --meta-only
-python run.py
-python analyze.py --verify
-python robustness.py
-python graph.py
-~~~
+python -m unittest discover -s tests -v
+python scripts/prepare.py
+python scripts/semantic_ids.py --lengths 16
+GPU=0 bash scripts/train.sh GRU4Rec SASRec RPG
+GPU=0 bash scripts/evaluate_graph.sh
+```
 
-Linux 下将激活命令换成 `source .venv/bin/activate`。CPU 版 PyTorch 可按 [官方安装说明](https://pytorch.org/get-started/locally/) 单独安装。实际环境为 Windows x64、Python 3.13.7、PyTorch 2.15.0+cpu、NumPy 2.4.6、pandas 3.1.2、SciPy 1.17.1、scikit-learn 1.9.0、FAISS CPU 1.16.1、PyYAML 6.0.3、tqdm 4.70.1、threadpoolctl 3.6.0。运行时使用 5 个 PyTorch 线程，设置 OPENBLAS_NUM_THREADS=1、MKL_NUM_THREADS=5。跨平台的浮点归约、聚类初始化与并行库可能引起小幅差异。
+## 复算报告
 
-- 仅验证一个模型可在准备完数据和码表后使用 `python run.py --data grocery --models RPG16`。快速试跑可加 `--epochs 1 --seeds 999`，避免覆盖种子 42 的正式结果。
-- `prepare.py` 从指定版本的 ReChorus 下载 Grocery，并从 GroupLens 获取 MovieLens-1M。下载后检查 SHA-256。若网络代理影响下载，可将 [ml-1m.zip](https://files.grouplens.org/datasets/movielens/ml-1m.zip) 原样放在 data/，把 [Grocery 的四份 CSV](https://github.com/THUwangcy/ReChorus/tree/c164ec4303cc20ddcfbd1b57de366a481811d1e5/data/Grocery_and_Gourmet_Food) 放在 data/grocery/，再执行相同命令。数据适用各自的使用条款。
-- `check_data.py` 缓存历史，在六个划分上各抽取 101 条核对 ReChorus 原生 Dataset，并检查历史顺序、负例交集与重复项。输入或预处理改变后，在新目录重建 cache/，避免旧缓存影响结果。
-- `encode.py` 只在训练物品上拟合 TF-IDF、截断 SVD、OPQ。每本 256 个中心，旋转迭代 8 次，首次子量化迭代 10 次，后续 3 次。两套训练物品数小于 FAISS 建议的 9,984，日志会出现聚类样本偏少警告。这可能增大估计波动。额外的 --meta-only 只测量元数据编码碰撞，无需训练。
-- `run.py` 使用 ReChorus SeqReader、SequentialModel、原版 GRU4Rec 和 SASRec 前向与 BPR 损失、BaseRunner.evaluate_method，定制 CPU 批处理和选模循环。只从验证集 NDCG@10 选择轮次。训练使用 Adam、学习率 0.003、批量 1024、种子 42、历史 12、宽度 32、最多 8 轮、耐心 3。RPG 使用一层双头因果注意力、残差预测头、共享嵌入与温度 0.07。
-- `analyze.py --verify` 对每个已选模型重新载入权重，逐行核对名次，独立重算指标，按用户配对重采样 2,000 次。analysis.json 的 paired 字段按 HR@10、NDCG@10 顺序记录 RPG16 减对应方法的均值、下界、上界。low/high 按训练用户数与测试目标中位数划分。
-- `robustness.py` 保持权重不变，仅重新补齐 Grocery 中重复的负例，再评估相邻行为时间严格递增的测试子集。
-- `graph.py` 独立抽取每套数据 512 条测试查询，以完整物品库精确前十为参照，比较三轮图搜索。倒排起点取每个码本得分最高的两个码值，合并命中项及随机起点后重排。计时只包括单查询检索，排除序列编码和离线建图。不同方法的候选访问数包含起点与扩展邻居，按物品去重。
+完成上述实验或使用课程提交包内的 ParallelSID 目录后，执行以下命令。GitHub 仓库保留源码和汇总数据，逐用户排名、量化编码及训练记录随课程提交包分发。原始评论、原始文本向量和权重需自行准备。
 
-## 实验结果
+```bash
+python -m pip install numpy pandas
+python -X utf8 audit.py
+```
 
-每条测试记录包含 1 个真实目标和 99 个负例位置。并列取末位。Grocery 沿用框架原始候选，MovieLens 对四星以上交互按正反馈 5-core、东八区日期跨度 80% / 90% 阈值切分并移除训练未见用户和影片。相同时间戳采用稳定顺序。以下为采样候选指标，不能与原论文的全库结果横比。
+脚本核对划分、验证选模、逐用户排名和计时记录，在 tables 中生成报告的 13 张 LaTeX 数表及效率 CSV。主实验与原文对比见表 3 至表 5。表 5 的码长实验最高分是对测试集的描述统计，主实验采用论文指定的码长。
 
-| Dataset | Model | Epoch | HR@5 | HR@10 | NDCG@10 | HR@20 | NDCG@20 |
-|---|---|---:|---:|---:|---:|---:|---:|
-| grocery | GRU4Rec | 8 | 0.3124 | 0.4384 | 0.2484 | 0.5527 | 0.2773 |
-| grocery | SASRec | 7 | 0.3492 | 0.4447 | 0.2814 | 0.5566 | 0.3096 |
-| grocery | RPG4 | 8 | 0.3427 | 0.4587 | 0.2730 | 0.6126 | 0.3119 |
-| grocery | RPG16 | 8 | 0.3277 | 0.4517 | 0.2755 | 0.6102 | 0.3155 |
-| movie | GRU4Rec | 8 | 0.4701 | 0.6256 | 0.3854 | 0.7919 | 0.4275 |
-| movie | SASRec | 8 | 0.5045 | 0.6573 | 0.4179 | 0.8055 | 0.4555 |
-| movie | RPG4 | 7 | 0.4196 | 0.5585 | 0.3454 | 0.7039 | 0.3820 |
-| movie | RPG16 | 5 | 0.4840 | 0.6211 | 0.4025 | 0.7557 | 0.4366 |
-
-图搜索与精确前十的平均重合率在 Grocery 上由 37.21% 提升至 100.00%，在 MovieLens 上由 97.23% 提升至 99.75%。这是单次抽样结果。倒排起点在 Grocery 访问更多物品，在 MovieLens 访问更少物品。完整曲线、码本占用、碰撞统计、稳健性检验和重采样区间见 [results](results/)。
-
-## 文件与来源
-
-- [RPG 模型](src/models/sequential/RPG.py) 对应论文式（1）至（3），以头间平均代替求和，排序等价。使用本地元数据与训练行为形成的 64 维物品向量，替代原文文本向量。未执行作者四个品类的 RTX 3090 超参数搜索。
-- [论文](https://arxiv.org/abs/2506.05781) 与 [作者实现](https://github.com/facebookresearch/RPG_KDD2025/tree/7dcf95ce9e08601810efdd1c850ed6dada5f97c2) 用于核对方法，作者仓库遵循 CC BY-NC 4.0。本项目独立实现 ReChorus 版本。
-- [ReChorus 2.0](https://github.com/THUwangcy/ReChorus/tree/c164ec4303cc20ddcfbd1b57de366a481811d1e5) 的最小运行依赖保留在 src/，授权见 [LICENSE.ReChorus](LICENSE.ReChorus)。列表字段使用 ast.literal_eval，优化器改用 getattr。MovieLens 脚本沿用框架笔记本的 Top-K 逻辑，固定时区和同时间戳顺序，修正字段名和数组赋值兼容性。
-- data/ 与 cache/ 不进入公开仓库。cache/ 包含生成的码表、历史张量、模型权重和测试名次。所有公开实验记录均为汇总值。
+ReChorus 与 RPG 的上游许可见 [licenses](licenses)。原始数据、模型和文本向量分别遵循各来源的使用条款。

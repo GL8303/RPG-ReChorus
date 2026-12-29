@@ -1,0 +1,12 @@
+{
+  "dataset": "Beauty",
+  "split_hash": "b198dfc6538c5fefcf15aa7c6fb1723f28b7ece1d43d01b102b0c2ce5a66cf9c",
+  "users": 22363,
+  "items": 12101,
+  "events": 198502,
+  "windows": 25745,
+  "train_targets": 131413,
+  "validation": 22363,
+  "test": 22363,
+  "errors": 0
+}

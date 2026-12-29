@@ -1,0 +1,12 @@
+{
+  "dataset": "Toys",
+  "split_hash": "f872ff8de4f0dd4531018533c74fec2215c6c6f40bbb46f372956a2761bc5d50",
+  "users": 19412,
+  "items": 11924,
+  "events": 167597,
+  "windows": 22181,
+  "train_targets": 109361,
+  "validation": 19412,
+  "test": 19412,
+  "errors": 0
+}
