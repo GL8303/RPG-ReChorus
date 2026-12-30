@@ -13,7 +13,7 @@
 | Toys | 16 | 0.003 | 200 | 20 | 3 | 0.08721 | 0.04838 | TIGER 0.0432 |
 | CDs | 64 | 0.001 | 20 | 500 | 5 | 0.07224 | 0.04102 | TIGER 0.0411 |
 
-[原文表 2](audit/paper_table2.csv) 的 11 种基线按类目分别取最高 NDCG@10。复现结果相对这四个基线的平均提升为 11.17%。[效率记录](audit/efficiency.csv) 包含四个模型在八档候选规模下的整轮耗时和峰值显存增量。
+[原文表 2](audit/paper_table2.csv) 的 11 种基线按类目分别取最高 NDCG@10。复现结果相对这四个基线的平均提升为 11.17%。[效率记录](https://github.com/GL8303/RPG-ReChorus/blob/main/audit/efficiency.csv) 包含四个模型在八档候选规模下的整轮耗时和峰值显存增量。
 
 ## 训练与评测
 
@@ -35,7 +35,7 @@ for ds in Sports Beauty Toys CDs; do
 done
 ```
 
-原始评论与元数据取自 Stanford SNAP 的 Amazon Reviews 2014，文本向量取自[作者提供的文件](https://github.com/facebookresearch/RPG_KDD2025/issues/8)。若下载服务限制分段请求，可将作者的压缩包保存为 `issue8/source/RPG-text-emb-3-large.zip`，再运行向量导入和量化脚本。已有提交包中语义编码时，可跳过向量下载、导入与量化。
+原始评论与元数据取自 Stanford SNAP 的 Amazon Reviews 2014，文本向量取自[作者提供的文件](https://github.com/facebookresearch/RPG_KDD2025/issues/8)。若下载服务限制分段请求，可将作者的压缩包保存为 `issue8/source/RPG-text-emb-3-large.zip`，再运行向量导入和量化脚本。
 
 [PaperRPG](strict/scripts/paper_rpg.py) 继承 [ReChorus RPG](ReChorus/src/models/sequential/RPG.py)。[fast_rpg.py](issue8/scripts/fast_rpg.py) 合并有效位置的训练计算，[inference.py](issue8/scripts/inference.py) 负责近邻图检索、去重访问计数和前十排名。每次训练在 `strict/runs/<类目>/<模型配置>/` 下保存逐轮记录、最佳权重、验证与测试排名。已有 result.json 时跳过训练，重新训练请使用独立副本。
 
@@ -89,13 +89,13 @@ GPU=0 bash scripts/evaluate_graph.sh
 
 ## 复算报告
 
-完成上述实验或使用课程提交包内的 ParallelSID 目录后，执行以下命令。GitHub 仓库保留源码和汇总数据，逐用户排名、量化编码及训练记录随课程提交包分发。原始评论、原始文本向量和权重需自行准备。
+完成主实验、码长与消融实验、推理效率测试和 ReChorus 扩展实验后，在项目根目录执行以下命令。复算依赖各脚本在本地生成的训练记录、排名与计时文件。
 
 ```bash
 python -m pip install numpy pandas
 python -X utf8 audit.py
 ```
 
-脚本核对划分、验证选模、逐用户排名和计时记录，在 tables 中生成报告的 13 张 LaTeX 数表及效率 CSV。主实验与原文对比见表 3 至表 5。表 5 的码长实验最高分是对测试集的描述统计，主实验采用论文指定的码长。
+脚本核对划分、验证选模、逐用户排名和计时记录，在 tables 中生成13 份 LaTeX 表格数据和一份效率 CSV，其中 9 份直接用于报告中的表格，另外 4 份用于绘图与核对。主实验与原文对比见表 3 至表 5。表 5 的码长实验最高分是对测试集的描述统计，主实验采用论文指定的码长。
 
 ReChorus 与 RPG 的上游许可见 [licenses](licenses)。原始数据、模型和文本向量分别遵循各来源的使用条款。

@@ -34,7 +34,6 @@ def get(name, url, checksum=None):
 
 
 def framework_csvs():
-    # The lightweight submission contains code and derived ranks, not rating files.
     source = (
         "https://raw.githubusercontent.com/THUwangcy/ReChorus/c164ec4303cc20ddcfbd1b57de366a481811d1e5/"
     )
@@ -127,6 +126,7 @@ def amazon_metadata(dataset, items, mf):
 
 
 def movies():
+    (DATA / MOV).mkdir(parents=True, exist_ok=True)
     # ReChorus MovieLens-1M.ipynb Top-K branch. Use UTC+8 explicitly across hosts.
     path = get(
         "ml-1m.zip",

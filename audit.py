@@ -144,7 +144,8 @@ for i,ds in enumerate(["Grocery_and_Gourmet_Food","MovieLens_1M"]):
             assert int(epoch["epoch"])==rec["best_epoch"]
             epochs.append(str(rec["best_epoch"]))
             with np.load(d/"ranks.npz") as z:
-                idx=np.stack([z["group"],z["query"]])
+                fields=("group","query") if "group" in z else ("user_id","position","target")
+                idx=np.stack([z[k] for k in fields])
                 if keys is None:keys=idx
                 np.testing.assert_array_equal(keys,idx)
                 for mode,values in [("full",full),("sampled",sample)]:
